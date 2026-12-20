@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Yara Bakımı Yarışması</title>
+<title>LEWSON Yarışma</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0f2a2e;color:#f3efe6;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px}
@@ -21,7 +21,7 @@ import {db,doc,setDoc,serverTimestamp,watchState,L,COL,$,esc} from './common.js'
 const K='yarisma_kimlik',A='yarisma_cevaplar';
 let me=JSON.parse(localStorage.getItem(K)||'null'),S=null,view='',iv;
 const ans=()=>JSON.parse(localStorage.getItem(A)||'{}');
-const FORM=`<h1>Yarışmaya katıl</h1><p>Adını ve soyadını yaz</p><input id="ad" placeholder="Ad" autocomplete="given-name"><input id="soyad" placeholder="Soyad" autocomplete="family-name"><button class="go" id="go">Katıl</button>`;
+const FORM=`<img src="logo.svg" alt="LEWSON" style="width:min(300px,80%);margin-bottom:14px"><h1>Yarışmaya katıl</h1><p>Adını ve soyadını yaz</p><input id="ad" placeholder="Ad" autocomplete="given-name"><input id="soyad" placeholder="Soyad" autocomplete="family-name"><button class="go" id="go">Katıl</button>`;
 
 function render(){
   let k,h;

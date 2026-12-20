@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Yara Bakımı Yarışması - Ekran</title>
+<title>LEWSON - Ekran</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -34,7 +34,7 @@ function render(){
   const v=$('v');
   if(!S){v.innerHTML='<h1 class="c">Yarışma hazırlanıyor…</h1>';return}
   if(S.phase==='lobby'){
-    v.innerHTML=`<div class="c"><h1>Yarışmaya katılmak için QR kodu okutun</h1><div id="qr"></div><p class="sm">${URL_}</p><h1>Katılan: <b id="cnt">0</b> kişi</h1></div>`;
+    v.innerHTML=`<div class="c"><img src="logo.svg" alt="LEWSON" style="width:min(460px,70vw);display:block;margin:0 auto 10px"><h1>Yarışmaya katılmak için QR kodu okutun</h1><div id="qr"></div><p class="sm">${URL_}</p><h1>Katılan: <b id="cnt">0</b> kişi</h1></div>`;
     new QRCode($('qr'),{text:URL_,width:340,height:340});
     unsub.push(onSnapshot(query(collection(db,'players'),where('gid','==',S.gid)),s=>$('cnt').textContent=s.size));
   }
