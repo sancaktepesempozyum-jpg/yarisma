@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Yara Bakımı Yarışması</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0f2a2e;color:#f3efe6;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px}
+#v{width:100%;max-width:420px}
+h1{font-size:26px;margin:0 0 12px;line-height:1.2}p{font-size:18px;opacity:.9;margin:8px 0}
+input{width:100%;padding:15px;margin:6px 0;font-size:19px;border:0;border-radius:10px}
+button{border:0;border-radius:12px;font-weight:700;color:#fff;cursor:pointer;font-family:inherit}
+.go{background:#2e8b57;padding:15px;width:100%;margin-top:10px;font-size:20px}
+.b{display:block;width:100%;height:78px;margin:10px 0;font-size:38px}
+.b:disabled{opacity:.3}.b.me{opacity:1;outline:4px solid #f3efe6}
+#bar{height:12px;background:#ffffff30;border-radius:6px;overflow:hidden;margin:12px 0}
+#bar i{display:block;height:100%;background:#f3efe6;width:100%}
+.big{font-size:64px;margin:10px 0}
+</style></head><body><div id="v"></div>
+<script type="module">
+import {db,doc,setDoc,serverTimestamp,watchState,L,COL,$,esc} from './common.js';
+const K='yarisma_kimlik',A='yarisma_cevaplar';
+let me=JSON.parse(localStorage.getItem(K)||'null'),S=null,view='',iv;
+const ans=()=>JSON.parse(localStorage.getItem(A)||'{}');
+const FORM=`<h1>Yarışmaya katıl</h1><p>Adını ve soyadını yaz</p><input id="ad" placeholder="Ad" autocomplete="given-name"><input id="soyad" placeholder="Soyad" autocomplete="family-name"><button class="go" id="go">Katıl</button>`;
+
+function render(){
+  let k,h;
+  if(!S){k='w';h='<h1>Yarışma henüz başlamadı</h1><p>Lütfen bekleyin…</p>'}
+  else if(!me||me.gid!==S.gid){
+    if(S.phase==='final'){k='f';h='<h1>Yarışma sona erdi</h1><p>Sonuçlar ekranda.</p>'}
+    else{k='r';h=FORM}
+  }
+  else if(S.phase==='lobby'){k='l';h=`<h1>Hazırsın, ${esc(me.name)}!</h1><p>Yarışma başlayınca ekrandaki soruyu okuyup cevabını seç.</p>`}
+  else if(S.phase==='question'){
+    k='q'+S.q;const c=ans()[S.gid+'_'+S.q];
+    h=`<p>Soru ${S.q+1} / 10</p><div id="bar"><i id="bi"></i></div>`+L.map((l,i)=>`<button class="b${c===i?' me':''}" data-c="${i}" style="background:${COL[i]}"${c!==undefined?' disabled':''}>${l}</button>`).join('')+`<p id="msg">${c!==undefined?'Cevabın alındı ✓':'Ekrandaki soruya bak, şıkkı seç'}</p>`;
+  }
+  else if(S.phase==='reveal'){
+    k='v'+S.q;const c=ans()[S.gid+'_'+S.q],R=S.reveal;
+    h=`<p>Soru ${S.q+1}</p><div class="big">${c===undefined?'⏱':c===R.correct?'✅':'❌'}</div><h1>${c===undefined?'Cevap vermedin':c===R.correct?'Doğru!':'Yanlış'}</h1><p>Doğru cevap: <b>${L[R.correct]}</b></p>`;
+  }
+  else{k='z';h='<h1>Yarışma bitti 🎉</h1><p>Sonuçlar ekranda.</p>'}
+  if(k===view)return;view=k;clearInterval(iv);$('v').innerHTML=h;
+  if(k==='r')bindForm();
+  if(k[0]==='q')startQ();
+}
+
+function bindForm(){
+  $('go').onclick=async()=>{
+    const n=$('ad').value.trim(),s=$('soyad').value.trim();
+    if(!n||!s){alert('Ad ve soyad girin');return}
+    const pid=S.gid+'_'+Math.random().toString(36).slice(2,8);
+    me={gid:S.gid,pid,name:n+' '+s};
+    $('go').disabled=true;
+    try{await setDoc(doc(db,'players',pid),{gid:S.gid,name:me.name});}catch(e){alert('Bağlantı hatası, tekrar deneyin');me=null;$('go').disabled=false;return}
+    localStorage.setItem(K,JSON.stringify(me));view='';render();
+  };
+}
+
+function startQ(){
+  const t0=Date.now(),dur=S.dur*1000,q=S.q,gid=S.gid;
+  const lock=()=>document.querySelectorAll('.b').forEach(b=>b.disabled=true);
+  document.querySelectorAll('.b').forEach(b=>b.onclick=()=>{
+    const c=+b.dataset.c;lock();b.classList.add('me');
+    const a=ans();a[gid+'_'+q]=c;localStorage.setItem(A,JSON.stringify(a));
+    $('msg').textContent='Cevabın alındı ✓';
+    setDoc(doc(db,'answers',gid+'_'+q+'_'+me.pid),{gid,q,p:me.pid,name:me.name,c,t:serverTimestamp()}).catch(()=>{});
+  });
+  iv=setInterval(()=>{
+    const r=Math.max(0,1-(Date.now()-t0)/dur);$('bi').style.width=(r*100)+'%';
+    if(r<=0){lock();if($('msg').textContent[0]!=='C')$('msg').textContent='Süre doldu';clearInterval(iv)}
+  },100);
+}
+
+watchState(s=>{S=s;render()});
+</script></body></html>

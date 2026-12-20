@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yara Bakımı Yarışması - Ekran</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0f2a2e;color:#f3efe6;min-height:100vh;padding:2.5vw}
+#v{max-width:1500px;margin:0 auto}
+h1{font-size:clamp(26px,3.4vw,56px);line-height:1.25;margin:.4em 0 .6em}
+h2{font-size:clamp(22px,2.6vw,42px);margin:.8em 0 .3em}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:clamp(18px,2vw,32px);opacity:.9}
+.tm{font-size:clamp(40px,6vw,96px);font-weight:800;min-width:2ch;text-align:right}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:1.2vw}
+.o{padding:1.4vw 1.8vw;border-radius:14px;font-size:clamp(18px,2.1vw,34px);line-height:1.3}
+.o b{font-size:1.3em;margin-right:.4em}
+.r{font-size:clamp(24px,3vw,50px);margin:.35em 0}
+.c{text-align:center}
+#qr{display:inline-block;background:#fff;padding:18px;border-radius:14px;margin:10px}
+.f1{font-size:clamp(40px,6vw,96px);font-weight:800}.f2{font-size:clamp(32px,4.6vw,72px)}.f3{font-size:clamp(28px,3.8vw,60px)}
+.sm{font-size:clamp(18px,2vw,32px);opacity:.85;margin:.2em 0}
+</style></head><body><div id="v"></div>
+<script type="module">
+import {db,collection,query,where,onSnapshot,watchState,L,COL,sec,$,esc} from './common.js';
+import {Q} from './sorular.js';
+let S=null,view='',unsub=[],iv;
+const URL_=new URL('oyun.html',location.href).href;
+const clear=()=>{unsub.forEach(f=>f());unsub=[];clearInterval(iv)};
+const opts=(c)=>Q[S.q].o.map((o,i)=>`<div class="o" style="background:${COL[i]};${c!==undefined&&c!==i?'opacity:.25':''}"><b>${L[i]}</b>${o}${c!==undefined?` <small>(${S.reveal.counts[i]})</small>`:''}</div>`).join('');
+
+function render(){
+  const k=!S?'w':S.gid+S.phase+S.q;
+  if(k===view)return;view=k;clear();
+  const v=$('v');
+  if(!S){v.innerHTML='<h1 class="c">Yarışma hazırlanıyor…</h1>';return}
+  if(S.phase==='lobby'){
+    v.innerHTML=`<div class="c"><h1>Yarışmaya katılmak için QR kodu okutun</h1><div id="qr"></div><p class="sm">${URL_}</p><h1>Katılan: <b id="cnt">0</b> kişi</h1></div>`;
+    new QRCode($('qr'),{text:URL_,width:340,height:340});
+    unsub.push(onSnapshot(query(collection(db,'players'),where('gid','==',S.gid)),s=>$('cnt').textContent=s.size));
+  }
+  else if(S.phase==='question'){
+    v.innerHTML=`<div class="top"><span>Soru ${S.q+1} / ${Q.length}</span><span id="cnt"></span><span class="tm" id="tm"></span></div><h1>${Q[S.q].s}</h1><div class="g">${opts()}</div>`;
+    const t0=Date.now();
+    const tick=()=>$('tm').textContent=Math.ceil(Math.max(0,S.dur-(Date.now()-t0)/1000));
+    tick();iv=setInterval(tick,200);
+    unsub.push(onSnapshot(query(collection(db,'answers'),where('gid','==',S.gid),where('q','==',S.q)),s=>$('cnt').textContent=s.size+' cevap'));
+  }
+  else if(S.phase==='reveal'){
+    const R=S.reveal;
+    v.innerHTML=`<div class="top"><span>Soru ${S.q+1} / ${Q.length}</span><span>Doğru cevaplayan: ${R.okCount} / ${R.total} kişi</span></div><h1>${Q[S.q].s}</h1><div class="g">${opts(R.correct)}</div><h2>En hızlı doğru cevaplar</h2>`+
+      (R.top.length?R.top.map((t,i)=>`<div class="r">${['🥇','🥈','🥉'][i]} ${esc(t.n)} — ${sec(t.ms)}</div>`).join(''):'<div class="r">Doğru cevap veren olmadı</div>');
+  }
+  else if(S.phase==='final'){
+    const F=S.final||[],cls=['f1','f2','f3'];
+    v.innerHTML=`<div class="c"><h1>Yarışma sonucu 🎉</h1>`+F.slice(0,3).map((t,i)=>`<div class="${cls[i]}">${['🥇','🥈','🥉'][i]} ${esc(t.n)}</div><div class="sm">${t.c} doğru · toplam ${sec(t.ms)}</div>`).join('')+
+      `<div style="margin-top:2vw">`+F.slice(3).map((t,i)=>`<div class="sm">${i+4}. ${esc(t.n)} — ${t.c} doğru, ${sec(t.ms)}</div>`).join('')+`</div></div>`;
+  }
+}
+watchState(s=>{S=s;render()});
+</script></body></html>

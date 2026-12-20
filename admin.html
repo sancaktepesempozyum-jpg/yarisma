@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yarışma - Yönetici</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0f2a2e;color:#f3efe6;padding:20px}
+.w{max-width:640px;margin:0 auto}
+h1{font-size:26px;margin:0 0 14px}
+.card{background:#ffffff14;border-radius:12px;padding:16px;margin:12px 0;font-size:17px;line-height:1.4}
+button{border:0;border-radius:12px;font-weight:700;color:#fff;cursor:pointer;font-family:inherit;font-size:20px;padding:16px;width:100%;margin-top:10px;background:#2e8b57}
+button:disabled{opacity:.4;cursor:default}
+.x{background:#8a3b3b;font-size:15px;padding:10px}
+input{width:90px;padding:8px;font-size:18px;border-radius:8px;border:0}
+</style></head><body><div class="w">
+<h1>Yönetici paneli</h1>
+<div class="card" id="st">Yükleniyor…</div>
+<div class="card" id="qq"></div>
+<div class="card">Sonraki soru için süre (sn): <input id="dur" type="number" min="5" max="120" value="20"></div>
+<button id="main" disabled>…</button>
+<button id="newg" class="x">Yeni oyun başlat (her şeyi sıfırlar)</button>
+</div>
+<script type="module">
+import {db,doc,collection,query,where,getDocs,setDoc,updateDoc,serverTimestamp,stateRef,watchState,L,$} from './common.js';
+import {Q} from './sorular.js';
+// Doğru cevaplar (yalnızca bu sayfada tutulur): E,C,C,C,B,B,C,C,B,C
+const CORRECT=[4,2,2,2,1,1,2,2,1,2];
+let S=null,timer=null,busy=false,act=null;
+
+async function run(f){if(busy)return;busy=true;$('main').disabled=true;try{await f()}catch(e){alert('Hata: '+e.message)}busy=false;render()}
+
+const newGame=()=>setDoc(stateRef,{gid:Date.now().toString(36),phase:'lobby',q:-1,dur:20});
+const next=()=>updateDoc(stateRef,{phase:'question',q:S.q+1,dur:Math.max(5,+$('dur').value||20),startAt:serverTimestamp(),reveal:null});
+
+async function reveal(){
+  if(S.phase!=='question')return;
+  const sn=await getDocs(query(collection(db,'answers'),where('gid','==',S.gid),where('q','==',S.q)));
+  const start=S.startAt.toMillis(),counts=[0,0,0,0,0],ok=[];
+  sn.forEach(d=>{
+    const a=d.data();if(!a.t)return;
+    const ms=a.t.toMillis()-start;
+    if(ms<0||ms>S.dur*1000+1500)return;
+    counts[a.c]++;
+    if(a.c===CORRECT[S.q])ok.push({p:a.p,n:a.name,ms});
+  });
+  ok.sort((a,b)=>a.ms-b.ms);
+  await setDoc(doc(db,'results',S.gid+'_'+S.q),{gid:S.gid,q:S.q,ok});
+  await updateDoc(stateRef,{phase:'reveal',reveal:{correct:CORRECT[S.q],top:ok.slice(0,3).map(x=>({n:x.n,ms:x.ms})),counts,okCount:ok.length,total:sn.size}});
+}
+
+async function final(){
+  const r=await getDocs(query(collection(db,'results'),where('gid','==',S.gid)));
+  const m={};
+  r.forEach(d=>d.data().ok.forEach(o=>{const x=m[o.p]||(m[o.p]={n:o.n,c:0,ms:0});x.c++;x.ms+=o.ms}));
+  // Sıralama: önce doğru sayısı (çok olan üstte), eşitlikte toplam süre (az olan üstte)
+  const l=Object.values(m).sort((a,b)=>b.c-a.c||a.ms-b.ms).slice(0,10);
+  await updateDoc(stateRef,{phase:'final',final:l});
+}
+
+function render(){
+  clearTimeout(timer);timer=null;
+  const b=$('main');b.disabled=true;act=null;
+  if(!S){$('st').textContent='Henüz oyun yok.';$('qq').textContent='';b.textContent='Yeni oyun başlat';act=newGame;b.disabled=false;return}
+  const ph=S.phase;
+  $('st').textContent={lobby:'Lobi: katılımcılar QR ile giriş yapıyor.',question:`Soru ${S.q+1} sürüyor (${S.dur} sn).`,reveal:`Soru ${S.q+1} sonucu ekranda.`,final:'Final sıralaması ekranda.'}[ph];
+  $('qq').innerHTML=S.q>=0?`<b>Soru ${S.q+1}:</b> ${Q[S.q].s}<br><b>Doğru cevap: ${L[CORRECT[S.q]]}</b> — ${Q[S.q].o[CORRECT[S.q]]}`:'Henüz soru başlamadı.';
+  if(ph==='lobby'||(ph==='reveal'&&S.q<Q.length-1)){b.textContent=`Soru ${S.q+2}'yi başlat`;act=next;b.disabled=false}
+  else if(ph==='reveal'){b.textContent='Final sıralamasını göster';act=final;b.disabled=false}
+  else if(ph==='question'){
+    b.textContent='Süreyi bitir, sonucu göster';act=reveal;b.disabled=false;
+    const left=S.startAt.toMillis()+S.dur*1000+1500-Date.now();
+    timer=setTimeout(()=>run(reveal),Math.max(0,left));
+  }
+  else b.textContent='Oyun bitti';
+}
+
+$('main').onclick=()=>act&&run(act);
+$('newg').onclick=()=>{if(confirm('Yeni oyun başlatılsın mı? Mevcut oyun sıfırlanır.'))run(newGame)};
+watchState(s=>{S=s;if(!busy)render()});
+</script></body></html>
