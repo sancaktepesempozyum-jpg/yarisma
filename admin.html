@@ -25,7 +25,7 @@ import {db,doc,collection,query,where,getDocs,setDoc,updateDoc,serverTimestamp,s
 import {Q} from './sorular.js';
 // Doğru cevaplar (yalnızca bu sayfada tutulur): E,C,C,C,B,B,C,C,B,C
 const CORRECT=[4,2,2,2,1,1,2,2,1,2];
-let S=null,timer=null,busy=false,act=null;
+let S=null,timer=null,busy=false,act=null,qKey='',qStart=0;
 
 async function run(f){if(busy)return;busy=true;$('main').disabled=true;try{await f()}catch(e){alert('Hata: '+e.message)}busy=false;render()}
 
@@ -68,7 +68,9 @@ function render(){
   else if(ph==='reveal'){b.textContent='Final sıralamasını göster';act=final;b.disabled=false}
   else if(ph==='question'){
     b.textContent='Süreyi bitir, sonucu göster';act=reveal;b.disabled=false;
-    const left=S.startAt.toMillis()+S.dur*1000+1500-Date.now();
+    const key=S.gid+'_'+S.q;
+    if(key!==qKey){qKey=key;qStart=Date.now()}
+    const left=qStart+S.dur*1000+1500-Date.now();
     timer=setTimeout(()=>run(reveal),Math.max(0,left));
   }
   else b.textContent='Oyun bitti';
